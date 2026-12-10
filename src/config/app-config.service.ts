@@ -125,4 +125,14 @@ export class AppConfigService {
       path: this.configService.get('SWAGGER_PATH', { infer: true }),
     };
   }
+
+  get billing() {
+    return {
+      webhookProvider: this.configService.get('PAYMENT_WEBHOOK_PROVIDER', { infer: true }),
+      webhookSecret: this.configService.get('PAYMENT_WEBHOOK_SECRET', { infer: true }),
+      webhookToleranceSeconds: this.configService.get('PAYMENT_WEBHOOK_TOLERANCE_SECONDS', {
+        infer: true,
+      }),
+    };
+  }
 }

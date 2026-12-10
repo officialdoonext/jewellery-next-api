@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import { and, count, eq, inArray } from 'drizzle-orm';
+import { and, count, eq, inArray, sql } from 'drizzle-orm';
 import { DatabaseService } from '../database/database.service';
 import type { DrizzleTransaction } from '../database/drizzle.types';
+import { platformUsageSnapshots } from '../database/schema/admin.schema';
 import { employeeInvitations } from '../database/schema/auth.schema';
 import { branches } from '../database/schema/branches.schema';
 import { tenantMemberships } from '../database/schema/rbac.schema';
@@ -100,6 +101,16 @@ export class SubscriptionsRepository {
       const maxBranches = sub.subscription.maxBranchesOverride ?? sub.plan.maxBranches;
       const maxUsers = sub.subscription.maxUsersOverride ?? sub.plan.maxUsers;
       const maxProducts = sub.subscription.maxProductsOverride ?? sub.plan.maxProducts;
+      const maxStorageMb = sub.subscription.maxStorageMbOverride ?? sub.plan.maxStorageMb;
+      const apiRateLimitPerMin =
+        sub.subscription.apiRateLimitOverride ?? sub.plan.apiRateLimitPerMin;
+
+      const [latestUsage] = await tx
+        .select({ storageUsedBytes: platformUsageSnapshots.storageUsedBytes })
+        .from(platformUsageSnapshots)
+        .where(eq(platformUsageSnapshots.tenantId, tenantId))
+        .orderBy(sql`${platformUsageSnapshots.snapshotDate} DESC`)
+        .limit(1);
 
       const activeBranches = Number(branchCountRow?.total ?? 0);
       const activeAndInvitedUsers =
@@ -112,12 +123,16 @@ export class SubscriptionsRepository {
           maxBranches,
           maxUsers,
           maxProducts,
-          maxStorageMb: sub.plan.maxStorageMb,
+          maxStorageMb,
+          apiRateLimitPerMin,
+          monthlyApiQuota: sub.plan.monthlyApiQuota,
         },
         usage: {
           branches: activeBranches,
           users: activeAndInvitedUsers,
+          storageUsedBytes: Number(latestUsage?.storageUsedBytes ?? 0),
         },
+        allowedModules: sub.plan.allowedModules,
         features: features.reduce<Record<string, boolean>>((acc, f) => {
           acc[f.featureKey] = f.isEnabled;
           return acc;

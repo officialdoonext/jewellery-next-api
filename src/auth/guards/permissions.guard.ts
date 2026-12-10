@@ -27,11 +27,11 @@ export class PermissionsGuard implements CanActivate {
     }
 
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
-    if (request.user?.isPlatformAdmin && !request.tenantContext) {
-      return true;
-    }
 
-    const granted = request.tenantContext?.permissions ?? [];
+    const granted = request.platformAdmin
+      ? request.platformAdmin.permissions
+      : (request.tenantContext?.permissions ?? []);
+
     const hasAll = required.every((perm) => granted.includes(perm));
 
     if (!hasAll) {

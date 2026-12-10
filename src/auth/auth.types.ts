@@ -28,7 +28,17 @@ export interface TenantRequestContext extends VerifiedTenantAccess {
   permissions: string[];
 }
 
+export interface PlatformAdminContext {
+  adminId: string;
+  userId: string;
+  roleId: string;
+  roleCode: string;
+  requireMfa: boolean;
+  permissions: string[];
+}
+
 export interface AuthenticatedRequest extends Request {
   user?: AuthenticatedUser;
   tenantContext?: TenantRequestContext;
+  platformAdmin?: PlatformAdminContext;
 }

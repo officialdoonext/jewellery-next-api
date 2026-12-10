@@ -1,5 +1,10 @@
 import { createParamDecorator, type ExecutionContext, SetMetadata } from '@nestjs/common';
-import type { AuthenticatedRequest, AuthenticatedUser, TenantRequestContext } from '../auth.types';
+import type {
+  AuthenticatedRequest,
+  AuthenticatedUser,
+  PlatformAdminContext,
+  TenantRequestContext,
+} from '../auth.types';
 
 export const SKIP_TENANT_CONTEXT_KEY = 'skipTenantContext';
 export const REQUIRED_PERMISSIONS_KEY = 'requiredPermissions';
@@ -45,5 +50,15 @@ export const CurrentTenant = createParamDecorator(
       throw new Error('CurrentTenant decorator used without TenantContextGuard');
     }
     return request.tenantContext;
+  },
+);
+
+export const CurrentPlatformAdmin = createParamDecorator(
+  (_data: unknown, ctx: ExecutionContext): PlatformAdminContext => {
+    const request = ctx.switchToHttp().getRequest<AuthenticatedRequest>();
+    if (!request.platformAdmin) {
+      throw new Error('CurrentPlatformAdmin decorator used without SuperAdminGuard');
+    }
+    return request.platformAdmin;
   },
 );

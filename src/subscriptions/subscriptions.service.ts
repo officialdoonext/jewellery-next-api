@@ -5,8 +5,9 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
-import type { DrizzleTransaction } from '../database/drizzle.types';
 import { DatabaseService } from '../database/database.service';
+import type { DrizzleTransaction } from '../database/drizzle.types';
+import { RedisService } from '../redis/redis.service';
 import type { AssignSubscriptionDto } from './dto/subscriptions.dto';
 import { SubscriptionsRepository } from './subscriptions.repository';
 
@@ -15,6 +16,7 @@ export class SubscriptionsService {
   constructor(
     private readonly subscriptionsRepository: SubscriptionsRepository,
     private readonly database: DatabaseService,
+    private readonly redisService: RedisService,
     private readonly auditLogs: AuditLogsService,
   ) {}
 
@@ -33,22 +35,32 @@ export class SubscriptionsService {
     return current;
   }
 
-  async assertSubscriptionActiveAndBranchQuota(
-    tenantId: string,
-    userId: string,
-    tx?: DrizzleTransaction,
-  ): Promise<void> {
+  async assertSubscriptionOperational(tenantId: string, userId: string, tx?: DrizzleTransaction) {
     const current = await this.subscriptionsRepository.findActiveSubscriptionWithUsage(
       tenantId,
       userId,
       tx,
     );
     if (!current) {
-      throw new ForbiddenException('Active subscription required to create branches');
+      throw new ForbiddenException('Active subscription required for this operation');
+    }
+    if (current.subscription.status !== 'TRIAL' && current.subscription.status !== 'ACTIVE') {
+      throw new ForbiddenException(
+        `Subscription status "${current.subscription.status}" does not permit operational access`,
+      );
     }
     if (current.subscription.currentPeriodEndsAt.getTime() <= Date.now()) {
       throw new ForbiddenException('Subscription has expired');
     }
+    return current;
+  }
+
+  async assertSubscriptionActiveAndBranchQuota(
+    tenantId: string,
+    userId: string,
+    tx?: DrizzleTransaction,
+  ): Promise<void> {
+    const current = await this.assertSubscriptionOperational(tenantId, userId, tx);
     if (current.usage.branches >= current.limits.maxBranches) {
       throw new ForbiddenException(
         `Branch limit reached (${current.usage.branches}/${current.limits.maxBranches}) for current subscription plan`,
@@ -61,21 +73,62 @@ export class SubscriptionsService {
     userId: string,
     tx?: DrizzleTransaction,
   ): Promise<void> {
-    const current = await this.subscriptionsRepository.findActiveSubscriptionWithUsage(
-      tenantId,
-      userId,
-      tx,
-    );
-    if (!current) {
-      throw new ForbiddenException('Active subscription required to invite or add users');
-    }
-    if (current.subscription.currentPeriodEndsAt.getTime() <= Date.now()) {
-      throw new ForbiddenException('Subscription has expired');
-    }
+    const current = await this.assertSubscriptionOperational(tenantId, userId, tx);
     if (current.usage.users >= current.limits.maxUsers) {
       throw new ForbiddenException(
         `User limit reached (${current.usage.users}/${current.limits.maxUsers}) for current subscription plan`,
       );
+    }
+  }
+
+  async assertFeatureEnabled(
+    tenantId: string,
+    userId: string,
+    featureKey: string,
+    tx?: DrizzleTransaction,
+  ): Promise<void> {
+    const current = await this.assertSubscriptionOperational(tenantId, userId, tx);
+    if (!current.features[featureKey]) {
+      throw new ForbiddenException(
+        `Feature "${featureKey}" is not enabled on the current subscription plan`,
+      );
+    }
+  }
+
+  async assertStorageQuotaAvailable(
+    tenantId: string,
+    userId: string,
+    additionalBytes: number,
+    tx?: DrizzleTransaction,
+  ): Promise<void> {
+    const current = await this.assertSubscriptionOperational(tenantId, userId, tx);
+    const maxBytes = current.limits.maxStorageMb * 1024 * 1024;
+    if (current.usage.storageUsedBytes + additionalBytes > maxBytes) {
+      throw new ForbiddenException(
+        `Storage limit exceeded (${current.limits.maxStorageMb} MB) for current subscription plan`,
+      );
+    }
+  }
+
+  async assertApiQuotaAvailable(tenantId: string, userId: string): Promise<void> {
+    const current = await this.assertSubscriptionOperational(tenantId, userId);
+    const monthKey = new Date().toISOString().slice(0, 7);
+    const redisKey = `usage:api:${tenantId}:${monthKey}`;
+
+    try {
+      const count = await this.redisService.client.incr(redisKey);
+      if (count === 1) {
+        await this.redisService.client.expire(redisKey, 35 * 24 * 60 * 60);
+      }
+      if (count > current.limits.monthlyApiQuota) {
+        throw new ForbiddenException('Monthly API usage quota exceeded for current subscription');
+      }
+    } catch (error) {
+      if (error instanceof ForbiddenException) {
+        throw error;
+      }
+      // Do not fail open on subscription status (already verified in PostgreSQL above);
+      // degrade gracefully only when Redis counter is unavailable.
     }
   }
 

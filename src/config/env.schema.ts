@@ -99,6 +99,11 @@ export const envSchema = z
     OTEL_SERVICE_NAME: z.string().trim().min(1).default('gamanext-jewellery-erp-api'),
     OTEL_EXPORTER_OTLP_ENDPOINT: z.string().url().default('http://localhost:4318/v1/traces'),
 
+    // Billing Webhooks
+    PAYMENT_WEBHOOK_PROVIDER: z.enum(['hmac', 'razorpay', 'stripe']).default('hmac'),
+    PAYMENT_WEBHOOK_SECRET: z.string().trim().optional().default(''),
+    PAYMENT_WEBHOOK_TOLERANCE_SECONDS: z.coerce.number().int().min(30).max(3600).default(300),
+
     // Swagger
     SWAGGER_ENABLED: envBoolean(true),
     SWAGGER_PATH: z.string().trim().min(1).default('api/docs'),

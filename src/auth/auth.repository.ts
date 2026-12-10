@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { and, desc, eq } from 'drizzle-orm';
 import { DatabaseService } from '../database/database.service';
+import { platformAdmins } from '../database/schema/admin.schema';
 import { loginHistory, userSessions } from '../database/schema/auth.schema';
 import {
   permissions,
@@ -322,6 +323,49 @@ export class AuthRepository {
             eq(userBranchAccess.membershipId, membershipId),
           ),
         );
+    });
+  }
+
+  async findActivePlatformAdmin(userId: string) {
+    return this.database.withAuthBootstrapContext(userId, async (tx) => {
+      const [assignment] = await tx
+        .select({
+          adminId: platformAdmins.id,
+          userId: platformAdmins.userId,
+          roleId: platformAdmins.roleId,
+          status: platformAdmins.status,
+          requireMfa: platformAdmins.requireMfa,
+          customPermissions: platformAdmins.customPermissions,
+          roleCode: roles.code,
+          roleScope: roles.scope,
+        })
+        .from(platformAdmins)
+        .innerJoin(roles, eq(roles.id, platformAdmins.roleId))
+        .where(eq(platformAdmins.userId, userId))
+        .limit(1);
+
+      if (!assignment || assignment.status !== 'ACTIVE' || assignment.roleScope !== 'PLATFORM') {
+        return null;
+      }
+
+      const rolePerms = await tx
+        .select({ code: permissions.code })
+        .from(rolePermissions)
+        .innerJoin(permissions, eq(permissions.id, rolePermissions.permissionId))
+        .where(eq(rolePermissions.roleId, assignment.roleId));
+
+      const merged = Array.from(
+        new Set([...rolePerms.map((p) => p.code), ...assignment.customPermissions]),
+      );
+
+      return {
+        adminId: assignment.adminId,
+        userId: assignment.userId,
+        roleId: assignment.roleId,
+        roleCode: assignment.roleCode,
+        requireMfa: assignment.requireMfa,
+        permissions: merged,
+      };
     });
   }
 }

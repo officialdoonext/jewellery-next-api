@@ -122,6 +122,7 @@ export function configureApp(app: INestApplication): AppConfigService {
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     bufferLogs: true,
+    rawBody: true,
   });
 
   app.useLogger(app.get(PinoLogger));

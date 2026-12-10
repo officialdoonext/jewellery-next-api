@@ -91,9 +91,10 @@ Core Infrastructure (Global / Shared):
   ConfigModule -> Telemetry -> LoggerModule (Pino) -> DatabaseModule (Drizzle) -> RedisModule -> QueueModule (BullMQ) -> StorageModule
 
 Domain Modules (No circular dependencies):
-  AuditLogsModule (imported by domain modules or event-driven)
-  AuthModule -> UsersModule, TenantsModule, RolesModule, PermissionsModule
-  SubscriptionsModule -> TenantsModule (usage & feature checks)
+  AuditLogsModule (immutable append-only DB trigger + service)
+  AuthModule -> UsersModule, TenantsModule, RolesModule, PermissionsModule (includes platform_admins & MFA aal2 guard)
+  SubscriptionsModule -> TenantsModule (DB-backed limits, feature entitlements, Redis API quota enforcement)
+  AdminModule -> Platform governance (/api/v1/admin/* + /api/v1/webhooks/billing/:provider with HMAC verification & idempotency)
   BranchesModule -> TenantsModule, SubscriptionsModule
   ProductsModule -> BranchesModule, AuditLogsModule
   InventoryModule -> ProductsModule, BranchesModule, AuditLogsModule

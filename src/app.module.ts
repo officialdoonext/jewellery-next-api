@@ -3,6 +3,7 @@ import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import type { Request } from 'express';
 import { LoggerModule } from 'nestjs-pino';
+import { AdminModule } from './admin/admin.module';
 import { AuditLogsModule } from './audit-logs/audit-logs.module';
 import { AuthModule } from './auth/auth.module';
 import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
@@ -11,6 +12,7 @@ import { PermissionsGuard } from './auth/guards/permissions.guard';
 import { SuperAdminGuard } from './auth/guards/super-admin.guard';
 import { TenantContextGuard } from './auth/guards/tenant-context.guard';
 import { BranchesModule } from './branches/branches.module';
+import { CustomersModule } from './customers/customers.module';
 import { REQUEST_ID_HEADER } from './common/constants/headers.constants';
 import { GlobalExceptionFilter } from './common/filters/global-exception.filter';
 import { ResponseEnvelopeInterceptor } from './common/interceptors/response-envelope.interceptor';
@@ -21,10 +23,14 @@ import { AppConfigService } from './config/app-config.service';
 import { AppConfigModule } from './config/config.module';
 import { DatabaseModule } from './database/database.module';
 import { HealthModule } from './health/health.module';
+import { InventoryModule } from './inventory/inventory.module';
+import { ProductsModule } from './products/products.module';
 import { QueueModule } from './queue/queue.module';
 import { RedisThrottlerStorage } from './redis/redis-throttler.storage';
 import { RedisModule } from './redis/redis.module';
+import { SalesModule } from './sales/sales.module';
 import { StorageModule } from './storage/storage.module';
+import { SubscriptionEnforcementGuard } from './subscriptions/subscription-enforcement.guard';
 import { SubscriptionsModule } from './subscriptions/subscriptions.module';
 import { TenantsModule } from './tenants/tenants.module';
 import { UsersModule } from './users/users.module';
@@ -91,6 +97,11 @@ import { UsersModule } from './users/users.module';
     TenantsModule,
     BranchesModule,
     UsersModule,
+    AdminModule,
+    ProductsModule,
+    InventoryModule,
+    CustomersModule,
+    SalesModule,
     HealthModule,
   ],
   providers: [
@@ -117,6 +128,10 @@ import { UsersModule } from './users/users.module';
     {
       provide: APP_GUARD,
       useClass: PermissionsGuard,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: SubscriptionEnforcementGuard,
     },
     {
       provide: APP_PIPE,
