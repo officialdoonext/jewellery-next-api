@@ -1,6 +1,9 @@
-/**
- * Central Drizzle ORM schema registry.
- * Phase 1 establishes base column helpers and migration wiring;
- * Phase 2 adds foundational multi-tenant, RBAC, branch, and subscription schemas.
- */
 export * from './base.columns';
+export * from './enums';
+export * from './rls.helpers';
+export * from './tenants.schema';
+export * from './branches.schema';
+export * from './users.schema';
+export * from './rbac.schema';
+export * from './subscriptions.schema';
+export * from './relations';

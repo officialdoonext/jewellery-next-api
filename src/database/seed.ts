@@ -1,5 +1,9 @@
 import 'dotenv/config';
+import { sql } from 'drizzle-orm';
+import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
+import * as schema from './schema';
+import { seedFoundationalData } from './seeds/foundational.seed';
 
 async function runSeed(): Promise<void> {
   const connectionString = process.env.DATABASE_MIGRATION_URL || process.env.DATABASE_URL;
@@ -8,9 +12,14 @@ async function runSeed(): Promise<void> {
   }
 
   const pool = new Pool({ connectionString });
+  const db = drizzle(pool, { schema });
+
   try {
-    await pool.query('SELECT 1');
-    console.log('Database connection verified. Phase 2 will populate foundational seed records.');
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT set_config('app.is_super_admin', 'true', true)`);
+      await seedFoundationalData(tx);
+    });
+    console.log('Foundational roles, permissions, and subscription plans seeded successfully.');
   } finally {
     await pool.end();
   }

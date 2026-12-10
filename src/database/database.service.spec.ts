@@ -54,4 +54,22 @@ describe('DatabaseService', () => {
     expect(txSpy).toHaveBeenCalledTimes(1);
     expect(executeMock).toHaveBeenCalledTimes(1);
   });
+
+  it('sets transaction-local auth bootstrap context without tenantId', async () => {
+    const executeMock = jest.fn().mockResolvedValue(undefined);
+    const txSpy = jest
+      .spyOn(service.db, 'transaction')
+      .mockImplementation((cb: (tx: never) => Promise<unknown>) => {
+        return cb({ execute: executeMock } as never);
+      });
+
+    const result = await service.withAuthBootstrapContext(
+      '22222222-2222-4222-8222-222222222222',
+      () => Promise.resolve('bootstrap-ok'),
+    );
+
+    expect(result).toBe('bootstrap-ok');
+    expect(txSpy).toHaveBeenCalledTimes(1);
+    expect(executeMock).toHaveBeenCalledTimes(1);
+  });
 });

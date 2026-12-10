@@ -59,12 +59,41 @@ export class DatabaseService implements OnModuleDestroy {
       throw new Error('Invalid branchId UUID supplied to withTenantContext');
     }
 
+    const allBranchFlag = ctx.hasAllBranchAccess ? 'true' : 'false';
+
     return this.db.transaction(async (tx) => {
       await tx.execute(
         sql`SELECT
           set_config('app.current_tenant_id', ${ctx.tenantId}, true),
           set_config('app.current_user_id', ${ctx.userId}, true),
           set_config('app.current_branch_id', ${ctx.branchId ?? ''}, true),
+          set_config('app.has_all_branch_access', ${allBranchFlag}, true),
+          set_config('app.is_super_admin', 'false', true)`,
+      );
+
+      return fn(tx);
+    });
+  }
+
+  /**
+   * Executes pre-tenant identity/membership bootstrap queries scoped only to the authenticated userId.
+   * Prevents cross-user data leakage before an active tenantId is resolved.
+   */
+  async withAuthBootstrapContext<T>(
+    userId: string,
+    fn: (tx: DrizzleTransaction) => Promise<T>,
+  ): Promise<T> {
+    if (!UUID_REGEX.test(userId)) {
+      throw new Error('Invalid userId UUID supplied to withAuthBootstrapContext');
+    }
+
+    return this.db.transaction(async (tx) => {
+      await tx.execute(
+        sql`SELECT
+          set_config('app.current_tenant_id', '', true),
+          set_config('app.current_user_id', ${userId}, true),
+          set_config('app.current_branch_id', '', true),
+          set_config('app.has_all_branch_access', 'false', true),
           set_config('app.is_super_admin', 'false', true)`,
       );
 
@@ -89,6 +118,7 @@ export class DatabaseService implements OnModuleDestroy {
           set_config('app.current_tenant_id', '', true),
           set_config('app.current_user_id', ${userId}, true),
           set_config('app.current_branch_id', '', true),
+          set_config('app.has_all_branch_access', 'true', true),
           set_config('app.is_super_admin', 'true', true)`,
       );
 
