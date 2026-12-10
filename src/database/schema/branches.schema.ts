@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import {
   boolean,
   check,
+  date,
   foreignKey,
   index,
   jsonb,
@@ -9,6 +10,7 @@ import {
   pgTable,
   unique,
   uniqueIndex,
+  uuid,
   varchar,
 } from 'drizzle-orm/pg-core';
 import { tenantOwnedColumns } from './base.columns';
@@ -20,6 +22,7 @@ import {
   rlsIsSuperAdmin,
 } from './rls.helpers';
 import { tenants } from './tenants.schema';
+import { users } from './users.schema';
 
 export const branches = pgTable(
   'branches',
@@ -38,7 +41,15 @@ export const branches = pgTable(
     postalCode: varchar('postal_code', { length: 20 }).notNull(),
     country: varchar('country', { length: 2 }).default('IN').notNull(),
     timezone: varchar('timezone', { length: 64 }).default('Asia/Kolkata').notNull(),
+    managerUserId: uuid('manager_user_id').references(() => users.id, { onDelete: 'set null' }),
+    openingDate: date('opening_date'),
+    invoicePrefix: varchar('invoice_prefix', { length: 16 }).default('INV').notNull(),
     isHeadOffice: boolean('is_head_office').default(false).notNull(),
+    isWarehouse: boolean('is_warehouse').default(false).notNull(),
+    warehouseConfig: jsonb('warehouse_config')
+      .$type<Record<string, unknown>>()
+      .default({})
+      .notNull(),
     isActive: boolean('is_active').default(true).notNull(),
     settings: jsonb('settings').$type<Record<string, unknown>>().default({}).notNull(),
   },

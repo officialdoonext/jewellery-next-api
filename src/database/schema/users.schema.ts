@@ -40,6 +40,7 @@ export const users = pgTable(
       using: sql`(
         ${rlsIsSuperAdmin}
         OR ${t.id} = ${rlsCurrentUserId}
+        OR ${t.authProviderId} = NULLIF(current_setting('app.current_auth_provider_id', true), '')::uuid
         OR EXISTS (
           SELECT 1 FROM tenant_memberships m
           WHERE m.user_id = ${t.id}

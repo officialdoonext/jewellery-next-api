@@ -82,6 +82,7 @@ export class DatabaseService implements OnModuleDestroy {
   async withAuthBootstrapContext<T>(
     userId: string,
     fn: (tx: DrizzleTransaction) => Promise<T>,
+    invitationTokenHash?: string,
   ): Promise<T> {
     if (!UUID_REGEX.test(userId)) {
       throw new Error('Invalid userId UUID supplied to withAuthBootstrapContext');
@@ -92,8 +93,38 @@ export class DatabaseService implements OnModuleDestroy {
         sql`SELECT
           set_config('app.current_tenant_id', '', true),
           set_config('app.current_user_id', ${userId}, true),
+          set_config('app.current_auth_provider_id', '', true),
           set_config('app.current_branch_id', '', true),
           set_config('app.has_all_branch_access', 'false', true),
+          set_config('app.invitation_token_hash', ${invitationTokenHash ?? ''}, true),
+          set_config('app.is_super_admin', 'false', true)`,
+      );
+
+      return fn(tx);
+    });
+  }
+
+  /**
+   * Resolves local user profile from verified Supabase auth_provider_id (`sub` claim)
+   * without granting broad table access.
+   */
+  async withIdentityLookupContext<T>(
+    authProviderId: string,
+    fn: (tx: DrizzleTransaction) => Promise<T>,
+  ): Promise<T> {
+    if (!UUID_REGEX.test(authProviderId)) {
+      throw new Error('Invalid authProviderId UUID supplied to withIdentityLookupContext');
+    }
+
+    return this.db.transaction(async (tx) => {
+      await tx.execute(
+        sql`SELECT
+          set_config('app.current_tenant_id', '', true),
+          set_config('app.current_user_id', '', true),
+          set_config('app.current_auth_provider_id', ${authProviderId}, true),
+          set_config('app.current_branch_id', '', true),
+          set_config('app.has_all_branch_access', 'false', true),
+          set_config('app.invitation_token_hash', '', true),
           set_config('app.is_super_admin', 'false', true)`,
       );
 

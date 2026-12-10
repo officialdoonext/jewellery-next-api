@@ -30,6 +30,8 @@ export const tenants = pgTable(
     code: varchar('code', { length: 64 }).notNull(),
     legalName: varchar('legal_name', { length: 200 }).notNull(),
     tradeName: varchar('trade_name', { length: 200 }).notNull(),
+    businessType: varchar('business_type', { length: 64 }).default('RETAIL').notNull(),
+    ownerName: varchar('owner_name', { length: 150 }),
     status: tenantStatusEnum('status').default('PENDING_ONBOARDING').notNull(),
     timezone: varchar('timezone', { length: 64 }).default('Asia/Kolkata').notNull(),
     currencyCode: varchar('currency_code', { length: 3 }).default('INR').notNull(),

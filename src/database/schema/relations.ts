@@ -1,4 +1,5 @@
 import { relations } from 'drizzle-orm';
+import { auditLogs, employeeInvitations, loginHistory, userSessions } from './auth.schema';
 import { branches } from './branches.schema';
 import {
   permissions,
@@ -141,5 +142,41 @@ export const subscriptionPaymentsRelations = relations(subscriptionPayments, ({ 
   subscription: one(subscriptions, {
     fields: [subscriptionPayments.subscriptionId],
     references: [subscriptions.id],
+  }),
+}));
+
+export const userSessionsRelations = relations(userSessions, ({ one }) => ({
+  user: one(users, {
+    fields: [userSessions.userId],
+    references: [users.id],
+  }),
+}));
+
+export const loginHistoryRelations = relations(loginHistory, ({ one }) => ({
+  user: one(users, {
+    fields: [loginHistory.userId],
+    references: [users.id],
+  }),
+}));
+
+export const auditLogsRelations = relations(auditLogs, ({ one }) => ({
+  tenant: one(tenants, {
+    fields: [auditLogs.tenantId],
+    references: [tenants.id],
+  }),
+  actor: one(users, {
+    fields: [auditLogs.actorUserId],
+    references: [users.id],
+  }),
+}));
+
+export const employeeInvitationsRelations = relations(employeeInvitations, ({ one }) => ({
+  tenant: one(tenants, {
+    fields: [employeeInvitations.tenantId],
+    references: [tenants.id],
+  }),
+  role: one(roles, {
+    fields: [employeeInvitations.roleId],
+    references: [roles.id],
   }),
 }));

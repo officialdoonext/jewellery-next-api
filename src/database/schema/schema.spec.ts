@@ -2,7 +2,10 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { getTableColumns, getTableName } from 'drizzle-orm';
 import {
+  auditLogs,
   branches,
+  employeeInvitations,
+  loginHistory,
   permissions,
   rolePermissions,
   roles,
@@ -15,6 +18,7 @@ import {
   tenants,
   tenantSettings,
   userBranchAccess,
+  userSessions,
   users,
 } from './index';
 
@@ -27,6 +31,7 @@ describe('Phase 2 PostgreSQL Schema & Migrations', () => {
     userBranchAccess,
     subscriptions,
     subscriptionPayments,
+    employeeInvitations,
   ];
 
   const allTables = [
@@ -38,6 +43,9 @@ describe('Phase 2 PostgreSQL Schema & Migrations', () => {
     rolePermissions,
     subscriptionPlans,
     subscriptionFeatures,
+    userSessions,
+    loginHistory,
+    auditLogs,
   ];
 
   it('includes id, tenant_id, created_at, and updated_at on every tenant-owned table', () => {
@@ -51,11 +59,18 @@ describe('Phase 2 PostgreSQL Schema & Migrations', () => {
     const migrationsDir = join(__dirname, '..', 'migrations');
     const migration0 = readFileSync(join(migrationsDir, '0000_cold_siren.sql'), 'utf8');
     const migration1 = readFileSync(join(migrationsDir, '0001_rls_force_and_triggers.sql'), 'utf8');
+    const migration2 = readFileSync(join(migrationsDir, '0002_silly_starbolt.sql'), 'utf8');
+    const migration3 = readFileSync(
+      join(migrationsDir, '0003_phase3_rls_force_and_triggers.sql'),
+      'utf8',
+    );
+    const allEnableSql = `${migration0}\n${migration2}`;
+    const allForceSql = `${migration1}\n${migration3}`;
 
     for (const table of allTables) {
       const name = getTableName(table);
-      expect(migration0).toContain(`ALTER TABLE "${name}" ENABLE ROW LEVEL SECURITY;`);
-      expect(migration1).toContain(`ALTER TABLE "${name}" FORCE ROW LEVEL SECURITY;`);
+      expect(allEnableSql).toContain(`ALTER TABLE "${name}" ENABLE ROW LEVEL SECURITY;`);
+      expect(allForceSql).toContain(`ALTER TABLE "${name}" FORCE ROW LEVEL SECURITY;`);
     }
 
     // Composite foreign keys enforcing same-tenant relationships
@@ -72,8 +87,10 @@ describe('Phase 2 PostgreSQL Schema & Migrations', () => {
     // Partial unique indexes
     expect(migration0).toContain('uq_subscriptions_one_active_per_tenant');
     expect(migration0).toContain('uq_branches_head_office_per_tenant');
+    expect(migration2).toContain('uq_employee_invitations_pending_email');
 
-    // Cross-tenant role trigger
+    // Cross-tenant role triggers
     expect(migration1).toContain('enforce_membership_role_tenant');
+    expect(migration3).toContain('trg_employee_invitations_role_scope');
   });
 });

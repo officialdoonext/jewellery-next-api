@@ -43,3 +43,23 @@ export const subscriptionPaymentStatusEnum = pgEnum('subscription_payment_status
   'FAILED',
   'REFUNDED',
 ]);
+
+export const invitationStatusEnum = pgEnum('invitation_status', [
+  'PENDING',
+  'ACCEPTED',
+  'REVOKED',
+  'EXPIRED',
+]);
+
+export const loginEventTypeEnum = pgEnum('login_event_type', [
+  'REGISTER',
+  'LOGIN_SUCCESS',
+  'LOGIN_FAILED',
+  'LOGOUT',
+  'TOKEN_REFRESH',
+  'MFA_ENROLLED',
+  'MFA_VERIFIED',
+  'PASSWORD_RESET_REQUESTED',
+  'PASSWORD_RESET_COMPLETED',
+  'SESSION_REVOKED',
+]);
